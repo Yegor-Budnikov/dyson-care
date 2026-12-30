@@ -28,11 +28,12 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
 .hd{color:#23131c;display:flex;align-items:end;justify-content:space-between;gap:8px}
 .hd div{padding-bottom:20px}.hd p{margin-top:8px;max-width:30ch}
 .hd img{width:clamp(124px,36vw,170px);height:auto;flex:none;display:block;margin-bottom:-16px;filter:drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 -2px #fff)}
-.cal{position:relative;z-index:1;background:var(--panel);border-radius:18px;padding:18px 6px 10px;box-shadow:0 10px 30px #23131c2e}
-.cal table{width:100%;border-collapse:collapse;table-layout:fixed}
-.cal col:first-child{width:80px}
+.cal{position:relative;z-index:1;background:var(--panel);border-radius:18px;padding:18px 0 10px;box-shadow:0 10px 30px #23131c2e;overflow-x:auto;overscroll-behavior-x:contain;scroll-padding-left:98px}
+.cal table{width:100%;min-width:480px;border-collapse:collapse;table-layout:fixed}
+.cal col:first-child{width:98px}
+.cal tr>:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
 .cal th,.cal td{padding:0;text-align:center;font-weight:500}
-.cal tbody th{text-align:left;font-size:13px;padding-left:4px}
+.cal tbody th{text-align:left;font-size:13px;padding-left:12px}
 .cal tbody tr{border-top:1px solid var(--line)}
 .cal thead button{width:100%;min-height:52px;border:0;background:none;border-radius:12px 12px 0 0;font-weight:800;font-size:18px;line-height:1.1;padding:4px 0}
 .cal thead small{display:block;font-weight:500;font-size:13px}
@@ -238,7 +239,9 @@ const clash=l=>drawBar('На другом телефоне это уже изм�
 const sync=async()=>{if(!live||busy||document.visibilityState!=='visible')return;try{const l=await pull();if(l.length)clash(l);else if(!busy)drawBar(msg.length<30?'':msg)}catch(e){if(!busy)drawSync(true,e)}};
 
 document.querySelector('.cal').addEventListener('click',e=>{const t=e.target.closest('[data-day]');if(!t)return;const b=t.tagName==='BUTTON';pick(t.dataset.day);if(b)document.querySelector(`button[data-day="${day}"]`).focus()});
-const pick=id=>{day=id;edit=null;drawGrid();drawDay()},step=n=>pick(DAYS[DAYS.findIndex(x=>x.id===day)+n].id);
+/* На узком экране таблица прокручивается: ставим выбранный день в середину видимой части */
+const showDay=()=>{const c=document.querySelector('.cal'),t=$('heads').querySelector('.on'),w=$('heads').firstChild.offsetWidth;c.scrollLeft=t.offsetLeft-w-(c.clientWidth-w-t.offsetWidth)/2};
+const pick=id=>{day=id;edit=null;drawGrid();drawDay();showDay()},step=n=>pick(DAYS[DAYS.findIndex(x=>x.id===day)+n].id);
 $('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
 $('meds').addEventListener('change',e=>{
  const {k,t}=e.target.dataset;
@@ -280,7 +283,7 @@ const take=()=>{const h=location.hash.match(/^#d-([\w-]+)$/);if(!h)return;let n=
  try{const o=tidy(JSON.parse(atob(h[1].replaceAll('-','+').replaceAll('_','/'))));for(const k in o)if(!val(k)){put(k,o[k]);n++}}catch{}
  history.replaceState(null,'',location.pathname+location.search);drawGrid();drawDay();drawBar(n?'Получены новые отметки. Добавить их сюда?':'Все эти отметки здесь уже есть')};
 addEventListener('hashchange',()=>/^#k-/.test(location.hash)?location.reload():take());
-drawGrid();drawDay();drawBar();drawSync();take();
+drawGrid();drawDay();showDay();drawBar();drawSync();take();
 if(live){sync();setInterval(sync,30000);document.addEventListener('visibilitychange',sync);addEventListener('online',sync)}
 }
 </script>
