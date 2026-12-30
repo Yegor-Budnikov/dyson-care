@@ -155,7 +155,7 @@ const MEDS=[
  {id:'pep',name:'Пептонорм',timed:1,at:full(['10:00','17:00','24:00'],['10:00']),info:()=>({dose:'<b>0,1 мл</b> 3 раза в день, в рот перед едой',steps:['Перемешай белую жидкость в открытом пакетике кончиком шприца: лекарство оседает на дно.','Набери тонким шприцем 0,1 мл, до отметки.','Дай прямо в рот, не в еду.','После антибиотика должно пройти хотя бы полчаса, лучше 2 часа.'],warn:'Только тонкий шприц. 0,1 мл, а не 1 мл.'})},
  {id:'ora',name:'Оралейд',at:full(['5 мл','5 мл','5 мл','5 мл'],['5 мл']),info:()=>({dose:'<b>20 мл в день</b>: 4 полных шприца по 5 мл, в корм',steps:['Набери полный шприц 5 мл. Если ледяной, согрей шприц в руке.','Полей корм, перемешай и дай впитаться: корм должен быть слегка влажным.','Сделай так в 4 кормления.']})},
  {id:'hep',name:'Гепатосил',at:full(['1 мл'],['1 мл']),info:()=>({dose:'<b>1 мл</b> 1 раз в день, в корм',steps:['Набери 1 мл широким шприцем.','Добавь в то кормление, где нет Оралейда, и перемешай.','Не давай на пустой желудок.'],warn:'Доза в 10 раз больше, чем у Пептонорма. Не перепутай шприцы.'})},
- {id:'can',name:'Кандиплас',opt:1,at:full(['11:00','23:00'],['11:00']),info:()=>({dose:'Тонкий слой на уши 2 раза в день для профилактики, <b>по желанию</b>',steps:['Протри уши антисептиком и дай высохнуть.','Нанеси тонкий слой снаружи, не внутрь уха.','Вымой руки.']})}];
+ {id:'can',name:'Кандиплас',opt:1,timed:1,at:full(['11:00','23:00'],['11:00']),info:()=>({dose:'Тонкий слой на уши 2 раза в день для профилактики, <b>по желанию</b>',steps:['Протри уши антисептиком и дай высохнуть.','Нанеси тонкий слой снаружи, не внутрь уха.','Вымой руки.']})}];
 /* ===== Логика ===== */
 const K='dyson-care-v2',$=i=>document.getElementById(i);
 let ok=true;
@@ -168,7 +168,7 @@ const planned=k=>ALL[k].plan==='24:00'?'00:00':ALL[k].plan.padStart(5,'0');
 const tidy=o=>{const r={};for(const k in o||{}){if(!ALL[k])continue;const t=ALL[k].m.timed;if(t&&/^([01]\d|2[0-3]):[0-5]\d$/.test(o[k]))r[k]=o[k];else if(o[k]===1)r[k]=t?planned(k):1}return r};
 const old=read('dyson-care-v1');
 let saved=tidy(read(K)||(old&&Object.fromEntries(Object.entries(old).map(([k,v])=>[k.replaceAll('.','_'),v])))),pend=read(K+'-pend')||{};
-for(const k in pend)if(!ALL[k])delete pend[k];
+for(const k in pend)if(!ALL[k])delete pend[k];else if(ALL[k].m.timed)for(const f of ['v','base'])if(pend[k][f]===1)pend[k][f]=planned(k);
 const val=k=>k in pend?pend[k].v:saved[k]??null;
 const put=(k,v)=>{const base=k in pend?pend[k].base:saved[k]??null;if(v===base)delete pend[k];else pend[k]={v,base};write(K+'-pend',pend)};
 const dirty=()=>Object.keys(pend).length>0;
@@ -225,7 +225,8 @@ const hk=location.hash.match(/^#k-([\w-]{20,})$/);if(hk)write(K+'-room',hk[1]);
 const room=hk?.[1]||read(K+'-room'),live=!!(CLOUD&&room);
 const drawSync=(down,e)=>$('sync').textContent=e?.message==='key'?'Ключ в ссылке не подошёл. Попроси у Егора новую ссылку.':!CLOUD?'Отметки хранятся только в этом телефоне.':!room?'Открой страницу по полной ссылке от Егора, иначе отметки останутся только в этом телефоне.':down?`Нет связи. Показаны отметки ${seen?'на '+seen:'из этого телефона'}.`:seen?`Общие отметки, обновлено в ${seen}.`:'Загружаю общие отметки…';
 /* Один запрос и на чтение, и на запись. Текстовое тело, чтобы Google принял его без предварительной проверки CORS */
-const ask=async(changes={})=>{const r=await fetch(CLOUD,{method:'POST',body:JSON.stringify({key:room,changes}),signal:AbortSignal.timeout(30000)});const o=await r.json();if(!o.ok)throw Error(o.error);return tidy(o.marks)};
+let raw={};/* отметки как в таблице: старая галочка (1) без времени там так и лежит, сверяем с ней */
+const ask=async(changes={})=>{for(const k in changes)if(raw[k]===1&&ALL[k].m.timed&&changes[k].base===planned(k))changes[k].base=1;const r=await fetch(CLOUD,{method:'POST',body:JSON.stringify({key:room,changes}),signal:AbortSignal.timeout(30000)});const o=await r.json();if(!o.ok)throw Error(o.error);raw=o.marks||{};return tidy(raw)};
 const lostText=(k,r)=>`${ALL[k].m.name} ${ALL[k].plan}, ${ALL[k].d.d}-е число: ${r?'уже отмечено'+(r===1?'':' в '+r):'отметку сняли'}`;
 const accept=(remote,was)=>{saved=remote;write(K,saved);write(K+'-pend',pend);seen=clock();drawSync();if(was!==JSON.stringify([saved,pend]))drawAll()};
 /* Чужая запись важнее своей неотправленной, чтобы не дать дозу дважды */
