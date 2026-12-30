@@ -80,8 +80,9 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
 .when div{display:flex;gap:8px}.when div button{flex:1 1 0}.when label{flex:1.3 1 0}
 .when div button,.when label{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;border:2px solid var(--done);border-radius:12px;background:var(--panel);font-weight:500;font-size:13px;line-height:1.3;padding:4px}
 .when div button b{font-size:18px}.when label{text-align:center}.when label:focus-within{outline:3px solid var(--band);outline-offset:2px}.when label.me{background:var(--done);color:var(--onDone)}.when label.me input{color:inherit}.when div button[aria-pressed=true]{background:var(--done);color:var(--onDone)}
-.when input{width:100%;border:0;background:none;font-size:17px;font-weight:700;text-align:center;padding:0;min-height:26px;outline:0;appearance:none;-webkit-appearance:none}
-.when ::-webkit-calendar-picker-indicator{display:none}.when ::-webkit-date-and-time-value{text-align:center}
+.when label{position:relative}.when label b{font-size:18px}
+.when input{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:12px;background:none;font-size:18px;font-weight:700;text-align:center;padding:17px 0 0;outline:0;appearance:none;-webkit-appearance:none}
+.when input::placeholder{color:inherit;opacity:.45}
 .when .off{min-height:44px;margin-top:8px;border:0;background:none;padding:0;font-weight:500;text-decoration:underline;text-underline-offset:4px}
 .med>.hint{margin-top:12px;font-weight:500;color:var(--ink)!important}.med>.hint:empty{display:none}
 details{margin-top:6px}
@@ -202,7 +203,7 @@ const panel=m=>{
  if(day===iso)o.push(['Сейчас',n]);
  if((day!==iso||mins(p)<mins(n))&&p!==n)o.push(['По плану',p]);
  const own=!o.some(x=>x[1]===v);
- return `<div class="when"><h4>Когда дал?</h4><div>${o.map(([t,x])=>`<button type="button" data-w="${x}" aria-pressed="${x===v}">${t}<b>${x}</b></button>`).join('')}<label for="t-${m.id}" class="${own?'me':''}">Другое<input type="time" id="t-${m.id}" data-t="${edit}" value="${own?v:''}" aria-label="Другое время"></label></div><button type="button" class="off" data-off>Не дано, снять отметку</button></div>`;
+ return `<div class="when"><h4>Когда дал?</h4><div>${o.map(([t,x])=>`<button type="button" data-w="${x}" aria-pressed="${x===v}">${t}<b>${x}</b></button>`).join('')}<label for="t-${m.id}" class="${own?'me':''}">Другое<b>&nbsp;</b><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" id="t-${m.id}" data-t="${edit}" value="${own?v:''}" placeholder="чч:мм" aria-label="Другое время, часы и минуты"></label></div><button type="button" class="off" data-off>Не дано, снять отметку</button></div>`;
 };
 const drawDay=()=>{
  const d=DAYS.find(x=>x.id===day),open=new Set([...document.querySelectorAll('details[open]')].map(e=>e.dataset.m)),f0=document.activeElement?.id;
@@ -218,7 +219,7 @@ const drawBar=(m='')=>{
  $('barText').textContent=m||(dd?'Есть несохранённые изменения':'');$('bar').hidden=!dd&&!m;
  if(!dd&&m&&ok&&m.length<30)timer=setTimeout(()=>{$('bar').hidden=true},2500);
 };
-const drawAll=()=>{drawGrid();document.activeElement?.type==='time'?(drawCount(),drawHints()):drawDay()};
+const drawAll=()=>{drawGrid();document.activeElement?.dataset?.t?(drawCount(),drawHints()):drawDay()};
 
 /* Общая таблица. Ключ комнаты приходит в ссылке (#k-...), в коде страницы его нет */
 const hk=location.hash.match(/^#k-([\w-]{20,})$/);if(hk)write(K+'-room',hk[1]);
@@ -242,19 +243,44 @@ const sync=async()=>{if(!live||busy||document.visibilityState!=='visible')return
 document.querySelector('.cal').addEventListener('click',e=>{const t=e.target.closest('[data-day]');if(!t)return;const b=t.tagName==='BUTTON';pick(t.dataset.day);if(b)document.querySelector(`button[data-day="${day}"]`).focus()});
 /* На узком экране таблица прокручивается: ставим выбранный день в середину видимой части */
 const showDay=()=>{const c=document.querySelector('.cal'),t=$('heads').querySelector('.on'),w=$('heads').firstChild.offsetWidth;c.scrollLeft=t.offsetLeft-w-(c.clientWidth-w-t.offsetWidth)/2};
-const pick=id=>{day=id;edit=null;drawGrid();drawDay();showDay()},step=n=>pick(DAYS[DAYS.findIndex(x=>x.id===day)+n].id);
+const pick=id=>{leave();day=id;edit=null;drawGrid();drawDay();showDay()},step=n=>pick(DAYS[DAYS.findIndex(x=>x.id===day)+n].id);
 $('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
 $('meds').addEventListener('change',e=>{
- const {k,t}=e.target.dataset;
- if(k){put(k,e.target.checked?1:null);drawGrid();drawDay()}
- else if(t){if(!e.target.value)return;
-  put(t,e.target.value);document.querySelector(`[data-e="${t}"]`).innerHTML=face(t);
-  document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===val(t)));e.target.parentElement.className=document.querySelector('[data-w][aria-pressed=true]')?'':'me';drawHints()}
- else return;
- drawBar();
+ const {k}=e.target.dataset;if(!k)return;
+ put(k,e.target.checked?1:null);drawGrid();drawDay();drawBar();
 });
+/* Время вводят подряд цифрами в одно поле, двоеточие ставится само. 3-9 сразу часы, после 0, 1 и 2 ждём вторую цифру.
+   Поле одно, потому что iPhone не даёт странице самой перейти в соседнее */
+const setTime=(t,x)=>{
+ if(x===val(t))return;
+ put(t,x);document.querySelector(`[data-e="${t}"]`).innerHTML=face(t);
+ document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===x));
+ document.querySelector('.when label').className=document.querySelector('[data-w][aria-pressed=true]')?'':'me';drawHints();drawBar();
+};
+/* Ушли из поля: 9 без минут это 9:00, пустое возвращаем как было */
+const finish=el=>{
+ const [,h,m]=el.value.match(/^(\d{1,2}):?(\d*)$/)||[];
+ if(h){el.value=h.padStart(2,'0')+':'+m.padStart(2,'0');setTime(el.dataset.t,el.value)}
+ else el.value=el.parentElement.className==='me'?val(el.dataset.t)||'':'';
+};
+const leave=()=>{if(document.activeElement?.dataset?.t)document.activeElement.blur()};
+$('meds').addEventListener('input',e=>{
+ const el=e.target;if(!el.dataset.t)return;
+ const del=e.inputType?.startsWith('delete'),q=el.value.match(/^(\d{1,2})\D+(\d*)/),s=el.value.replace(/\D/g,'');
+ let h=q?q[1]:s.slice(0,2),m=q?q[2]:s.slice(2);
+ if(m.length>2&&!del){h=m.slice(2,4);m=m.slice(4)}/* дописали к готовому времени: начинаем заново */
+ if(h.length===2&&(h[0]>2||+h>24)){m=h[1]+m;h=h[0]}
+ if(h==='24')h='00';
+ if(!del&&m.length===1&&m>5||m>59)m='0'+m[0];
+ m=m.slice(0,2);
+ el.value=del?h+(q?':':'')+m:h+(q||m||h.length===2||h>2?':':'')+m;
+ if(m.length===2&&!del)el.blur();
+});
+$('meds').addEventListener('focusin',e=>{if(e.target.dataset.t)e.target.select()});
+$('meds').addEventListener('focusout',e=>{const el=e.target;if(el.dataset.t&&el.isConnected)finish(el)});
+$('meds').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.t)e.target.blur()});
 $('meds').addEventListener('click',e=>{
- const b=e.target.closest('[data-e],[data-w],[data-off]');if(!b)return;const {e:k,w}=b.dataset;
+ const b=e.target.closest('[data-e],[data-w],[data-off]');if(!b)return;leave();const {e:k,w}=b.dataset;
  if(k){if(val(k))edit=edit===k?null:k;else{put(k,(k in pend&&pend[k].base)||(day===iso?clock():planned(k)));edit=k}}
  else if(w)put(edit,w);
  else{put(edit,null);edit=null}
@@ -271,7 +297,7 @@ $('save').addEventListener('click',async()=>{
   busy=false;accept(remote,'');lost.length?clash(lost):drawBar('Сохранено для всех');
  }catch(e){busy=false;drawSync(true,e);drawBar(e.message==='key'?'Не отправлено: ключ в ссылке не подошёл.':'Не отправлено: нет связи. Изменения не потеряны, нажми «Сохранить» ещё раз.')}
 });
-$('undo').addEventListener('click',()=>{pend={};edit=null;write(K+'-pend',pend);document.activeElement?.blur();drawGrid();drawDay();drawBar('Изменения отменены')});
+$('undo').addEventListener('click',()=>{document.activeElement?.blur();pend={};edit=null;write(K+'-pend',pend);drawGrid();drawDay();drawBar('Изменения отменены')});
 const share=async(txt,b)=>{const t=b.textContent;try{await navigator.clipboard.writeText(txt);b.textContent='Скопировано';setTimeout(()=>b.textContent=t,2500)}catch{const a=$('repText');a.value=txt;a.style.display='block';a.focus();a.select()}};
 $('copy').addEventListener('click',e=>{
  const d=DAYS.find(x=>x.id===day);
