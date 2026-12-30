@@ -63,7 +63,7 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
 .dayh p{color:var(--soft);margin-top:4px}
 .dayh button{width:46px;height:46px;border-radius:14px;border:2px solid var(--done);background:none;display:grid;place-items:center;padding:0}.dayh button:disabled{opacity:.3;cursor:default}
 .note{margin-top:14px;background:var(--sel);border-radius:14px;padding:14px 16px}
-.med{border-top:1px solid var(--line);padding:18px 0 8px;margin-top:16px}
+.med{scroll-margin-top:8px;border-top:1px solid var(--line);padding:18px 0 8px;margin-top:16px}
 .med>p{color:var(--soft);margin-top:2px}.med>p b{color:var(--ink);font-weight:700}
 .slots{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .slot{flex:1 1 72px;max-width:180px}.slots label{position:relative;display:block}
@@ -116,7 +116,7 @@ details .warn{background:var(--sel);border-radius:12px;padding:12px 14px;margin-
   <div class="call"><h3>Звони Егору сразу</h3>
     <p>Рвота, вялость, отказ от еды, сильная диарея, отёк морды или тяжёлое дыхание. Если Егор не отвечает, звони в клинику.</p></div>
   <h3>Порядок лекарств</h3>
-  <ul><li>Сначала антибиотик, потом Пептонорм: не раньше чем через полчаса, лучше через 2 часа.</li>
+  <ul><li>Сначала антибиотик, через полчаса Пептонорм, не раньше.</li>
     <li>Время на кнопках примерное. Сдвиг на час не страшен.</li><li>Отмечаешь не сразу? Нажми на приём и выбери, когда дал.</li></ul>
   <h3>Если доза пропущена</h3>
   <ul><li>Никогда не давай две дозы сразу.</li><li>Выплюнул или непонятно, проглотил ли: не повторяй, напиши Егору.</li></ul>
@@ -141,9 +141,9 @@ const DAYS=[
  {id:'2026-12-31',d:'31',w:'чт',n:'Четверг, 31 декабря'},
  {id:'2027-01-01',d:'1',w:'пт',n:'Пятница, 1 января'},
  {id:'2027-01-02',d:'2',w:'сб',n:'Суббота, 2 января'},
- {id:'2027-01-03',d:'3',w:'вс',n:'Воскресенье, 3 января',note:'В 22:00 последняя четвертинка, на этом Cylanic заканчивается. Если что-то осталось, значит, приём был пропущен: напиши Егору. Завтра начинается другой антибиотик.'},
+ {id:'2027-01-03',d:'3',w:'вс',n:'Воскресенье, 3 января',note:'В 21:30 последняя четвертинка, на этом Cylanic заканчивается. Если что-то осталось, значит, приём был пропущен: напиши Егору. Завтра начинается другой антибиотик.'},
  {id:'2027-01-04',d:'4',w:'пн',n:'Понедельник, 4 января',note:'С сегодняшнего дня другой антибиотик: Амоксициллин по ½ таблетки 2 раза в день.'},
- {id:'2027-01-05',d:'5',w:'вт',n:'Вторник, 5 января',note:'Утром, до передачи: приёмы в 8:00, 10:00 и 11:00 и одно кормление с Оралейдом. Дальше даёт Егор.'},
+ {id:'2027-01-05',d:'5',w:'вт',n:'Вторник, 5 января',note:'Утром, до передачи: приёмы в 8:00, 8:30 и 11:00 и одно кормление с Оралейдом. Дальше даёт Егор.'},
  {id:'2027-01-06',d:'6',w:'ср',n:'Среда, 6 января',note:'Проверить у врача дату окончания: 2,5 таблетки Амоксициллина закончатся сегодня утром. На приёмы сегодня вечером и завтра утром нужна ещё одна таблетка.'},
  {id:'2027-01-07',d:'7',w:'чт',n:'Четверг, 7 января, утро',note:'Последний приём антибиотика, если врач подтвердит дату. Сколько ещё давать остальное, спросить у неё же.'}];
 const D30='2026-12-30', THREE=[D30,'2026-12-31','2027-01-01','2027-01-02','2027-01-03'], D4='2027-01-04', TWO=[D4,'2027-01-05','2027-01-06'], END='2027-01-07';
@@ -152,8 +152,8 @@ const cylanic={dose:'Cylanic, <b>¼ таблетки</b> 3 раза в день,
 const cylanic30={...cylanic,warn:'Четвертинка на сегодняшний вечер лежит отдельно. 3 целые таблетки начинай только завтра.'};
 const amox={dose:'Амоксициллин, <b>½ таблетки</b> 2 раза в день, в рот',steps:['Разломи таблетку пополам.','Положи половинку в рот и проследи, что проглотил. Можно растолочь, развести водой и дать шприцем.','Потом дай немного воды или еды.','Вторую половинку верни в блистер до следующего приёма.','Вымой руки.']};
 const MEDS=[
- {id:'ab',name:'Антибиотик',timed:1,at:{...Object.fromEntries(THREE.map(d=>[d,['8:00','15:00','22:00']])),...Object.fromEntries(TWO.map(d=>[d,['8:00','20:00']])),[END]:['8:00']},info:d=>d>=D4?amox:d===D30?cylanic30:cylanic},
- {id:'pep',name:'Пептонорм',timed:1,at:full(['10:00','17:00','24:00'],['10:00']),info:()=>({dose:'<b>0,1 мл</b> 3 раза в день, в рот перед едой',steps:['Перемешай белую жидкость в открытом пакетике кончиком шприца: лекарство оседает на дно.','Набери тонким шприцем 0,1 мл, до отметки.','Дай прямо в рот, не в еду.','После антибиотика должно пройти хотя бы полчаса, лучше 2 часа.'],warn:'Только тонкий шприц. 0,1 мл, а не 1 мл.'})},
+ {id:'ab',name:'Антибиотик',timed:1,at:{...Object.fromEntries(THREE.map(d=>[d,d===D30?['8:00','15:00','22:00']:['8:00','14:45','21:30']])),...Object.fromEntries(TWO.map(d=>[d,['8:00','20:00']])),[END]:['8:00']},info:d=>d>=D4?amox:d===D30?cylanic30:cylanic},
+ {id:'pep',name:'Пептонорм',timed:1,at:{...Object.fromEntries(THREE.map(d=>[d,d===D30?['10:00','17:00','24:00']:['8:30','15:15','22:00']])),...Object.fromEntries(TWO.map(d=>[d,['8:30','14:30','20:30']])),[END]:['8:30']},info:()=>({dose:'<b>0,1 мл</b> 3 раза в день, в рот перед едой',steps:['Перемешай белую жидкость в открытом пакетике кончиком шприца: лекарство оседает на дно.','Набери тонким шприцем 0,1 мл, до отметки.','Дай прямо в рот, не в еду.','Давай через полчаса после антибиотика, не раньше.'],warn:'Только тонкий шприц. 0,1 мл, а не 1 мл.'})},
  {id:'ora',name:'Оралейд',at:full(['5 мл','5 мл','5 мл','5 мл'],['5 мл']),info:()=>({dose:'<b>20 мл в день</b>: 4 полных шприца по 5 мл, в корм',steps:['Набери полный шприц 5 мл. Если ледяной, согрей шприц в руке.','Полей корм, перемешай и дай впитаться: корм должен быть слегка влажным.','Сделай так в 4 кормления.']})},
  {id:'hep',name:'Гепатосил',at:full(['1 мл'],['1 мл']),info:()=>({dose:'<b>1 мл</b> 1 раз в день, в корм',steps:['Набери 1 мл широким шприцем.','Добавь в то кормление, где нет Оралейда, и перемешай.','Не давай на пустой желудок.'],warn:'Доза в 10 раз больше, чем у Пептонорма. Не перепутай шприцы.'})},
  {id:'can',name:'Кандиплас',opt:1,timed:1,at:full(['11:00','23:00'],['11:00']),info:()=>({dose:'Тонкий слой на уши 2 раза в день для профилактики, <b>по желанию</b>',steps:['Протри уши антисептиком и дай высохнуть.','Нанеси тонкий слой снаружи, не внутрь уха.','Вымой руки.']})}];
@@ -191,8 +191,8 @@ const drawCount=()=>{
 const mins=t=>{const [h,m]=t.split(':').map(Number);return (h<3?h+24:h)*60+m},hm=n=>Math.floor(n/60)%24+':'+two(n%60);
 const drawHints=()=>{
  const [ab,pep]=MEDS,times=m=>at(m,day).map((_,i)=>val(key(day,m,i))).filter(Boolean).map(mins),a=times(ab),last=Math.max(...a),p=times(pep);
- $('h-ab').textContent=a.length&&a.length<at(ab,day).length&&day<D4?`Следующая четвертинка примерно с ${hm(last+420)} до ${hm(last+540)}.`:'';
- $('h-pep').textContent=a.length&&p.length<at(pep,day).length&&!p.some(x=>x>=last)?`Антибиотик дан в ${hm(last)}: Пептонорм можно с ${hm(last+30)}, лучше после ${hm(last+120)}.`:'';
+ $('h-ab').textContent=a.length&&a.length<at(ab,day).length&&day<D4?`Следующая четвертинка примерно с ${hm(last+405)} до ${hm(last+540)}.`:'';
+ $('h-pep').textContent=a.length&&p.length<at(pep,day).length&&!p.some(x=>x>=last)?`Антибиотик дан в ${hm(last)}: Пептонорм можно с ${hm(last+30)}.`:'';
 };
 let edit=null;
 const face=k=>{const v=val(k);return v?`<b>${CHECK}${v}</b><small>дано</small>`:`<b>${ALL[k].plan}</b><small>план</small>`};
@@ -208,7 +208,7 @@ const panel=m=>{
 const drawDay=()=>{
  const d=DAYS.find(x=>x.id===day),open=new Set([...document.querySelectorAll('details[open]')].map(e=>e.dataset.m)),f0=document.activeElement?.id;
  $('dayName').textContent=d.n;$('prev').disabled=d===DAYS[0];$('next').disabled=d===DAYS.at(-1);
- $('meds').innerHTML=(d.note?`<p class="note">${d.note}</p>`:'')+MEDS.filter(m=>at(m,day).length).map(m=>{const f=m.info(day);return `<section class="med"><h3>${m.name}</h3><p>${f.dose}</p><div class="slots">${at(m,day).map((s,i)=>`<div class="slot">${slot(m,key(day,m,i),i,s)}</div>`).join('')}</div>${panel(m)}${m.timed?`<p class="hint" id="h-${m.id}"></p>`:''}<details data-m="${m.id}" ${open.has(m.id)?'open':''}><summary>Как давать</summary>${f.warn?`<p class="warn">${f.warn}</p>`:''}<ol>${f.steps.map(s=>`<li>${s}</li>`).join('')}</ol></details></section>`}).join('');
+ $('meds').innerHTML=(d.note?`<p class="note">${d.note}</p>`:'')+MEDS.filter(m=>at(m,day).length).map(m=>{const f=m.info(day);return `<section class="med" id="med-${m.id}"><h3>${m.name}</h3><p>${f.dose}</p><div class="slots">${at(m,day).map((s,i)=>`<div class="slot">${slot(m,key(day,m,i),i,s)}</div>`).join('')}</div>${panel(m)}${m.timed?`<p class="hint" id="h-${m.id}"></p>`:''}<details data-m="${m.id}" ${open.has(m.id)?'open':''}><summary>Как давать</summary>${f.warn?`<p class="warn">${f.warn}</p>`:''}<ol>${f.steps.map(s=>`<li>${s}</li>`).join('')}</ol></details></section>`}).join('');
  $('repText').style.display='none';$('copy').textContent='Скопировать отчёт за день';
  drawCount();drawHints();if(f0&&/^[cst]-/.test(f0))$(f0)?.focus({preventScroll:true});
 };
@@ -222,7 +222,7 @@ const drawBar=(m='')=>{
 const drawAll=()=>{drawGrid();document.activeElement?.dataset?.t?(drawCount(),drawHints()):drawDay()};
 
 /* Общая таблица. Ключ комнаты приходит в ссылке (#k-...), в коде страницы его нет */
-const hk=location.hash.match(/^#k-([\w-]{20,})$/);if(hk)write(K+'-room',hk[1]);
+const hk=location.hash.match(/^#k-([\w-]{20,})(?:&d=([\d-]+)&m=(\w+))?$/);if(hk)write(K+'-room',hk[1]);
 const room=hk?.[1]||read(K+'-room'),live=!!(CLOUD&&room);
 const drawSync=(down,e)=>$('sync').textContent=e?.message==='key'?'Ключ в ссылке не подошёл. Попроси у Егора новую ссылку.':!CLOUD?'Отметки хранятся только в этом телефоне.':!room?'Открой страницу по полной ссылке от Егора, иначе отметки останутся только в этом телефоне.':down?`Нет связи. Показаны отметки ${seen?'на '+seen:'из этого телефона'}.`:seen?`Общие отметки, обновлено в ${seen}.`:'Загружаю общие отметки…';
 /* Один запрос и на чтение, и на запись. Текстовое тело, чтобы Google принял его без предварительной проверки CORS */
@@ -310,7 +310,10 @@ const take=()=>{const h=location.hash.match(/^#d-([\w-]+)$/);if(!h)return;let n=
  try{const o=tidy(JSON.parse(atob(h[1].replaceAll('-','+').replaceAll('_','/'))));for(const k in o)if(!val(k)){put(k,o[k]);n++}}catch{}
  history.replaceState(null,'',location.pathname+location.search);drawGrid();drawDay();drawBar(n?'Получены новые отметки. Добавить их сюда?':'Все эти отметки здесь уже есть')};
 addEventListener('hashchange',()=>/^#k-/.test(location.hash)?location.reload():take());
+/* Ссылка из напоминания: сразу нужный день и лекарство. Потом убираем их из адреса, чтобы завтра не открылся вчерашний день */
+const goal=DAYS.some(d=>d.id===hk?.[2])?hk[3]:'';if(goal){day=hk[2];history.replaceState(null,'','#k-'+hk[1])}
 drawGrid();drawDay();showDay();drawBar();drawSync();take();
+if(goal){const show=()=>$('med-'+goal)?.scrollIntoView({block:'start'});history.scrollRestoration='manual';show();document.fonts?.ready.then(show)}
 if(live){sync();setInterval(sync,30000);document.addEventListener('visibilitychange',sync);addEventListener('online',sync)}
 }
 </script>
