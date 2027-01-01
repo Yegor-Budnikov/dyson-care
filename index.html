@@ -73,7 +73,8 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
 .slots input:checked+span{background:var(--done);color:var(--onDone)}
 .slots input:checked+span svg{display:block}
 .slots input:focus-visible+span{outline:3px solid var(--band);outline-offset:2px}
-.slots .dose{width:100%;min-height:62px;border:2px solid var(--done);border-radius:14px;background:none;font-weight:700;font-size:18px;line-height:1.2;padding:6px 4px}
+.dose *{pointer-events:none}
+.slots .dose{width:100%;height:100%;min-height:62px;border:2px solid var(--done);border-radius:14px;background:none;font-weight:700;font-size:18px;line-height:1.2;padding:6px 4px}
 @media (max-width:520px){.four .slot{flex-basis:calc(50% - 4px);max-width:none}}
 .dose small{display:block;font-size:13px;font-weight:500}.dose b{display:flex;align-items:center;justify-content:center;gap:6px}.dose svg{display:block}
 .slots .dose[aria-pressed=true]{background:var(--done);color:var(--onDone)}.dose[aria-expanded=true]{outline:3px solid var(--band);outline-offset:2px}
@@ -118,7 +119,7 @@ details .warn{background:var(--sel);border-radius:12px;padding:12px 14px;margin-
     <p>Рвота, вялость, отказ от еды, сильная диарея, отёк морды или тяжёлое дыхание. Если Егор не отвечает, звони в клинику.</p></div>
   <h3>Порядок лекарств</h3>
   <ul><li>Сначала антибиотик, через полчаса Пептонорм, не раньше. Ещё через 5 минут еда с Оралейдом.</li><li>Гепатосил днём, в отдельное кормление.</li><li>Не хочет есть? Покорми позже и отметь, когда поел.</li>
-    <li>Время на кнопках примерное. Сдвиг на час не страшен.</li><li>Отмечаешь не сразу? Нажми на приём и выбери, когда дал.</li></ul>
+    <li>Время на кнопках примерное. Сдвиг на час не страшен.</li><li>Дал позже? Отметь настоящее время, и следующие приёмы на кнопках сдвинутся сами.</li><li>Отмечаешь не сразу? Нажми на приём и выбери, когда дал.</li></ul>
   <h3>Если доза пропущена</h3>
   <ul><li>Никогда не давай две дозы сразу.</li><li>Выплюнул или непонятно, проглотил ли: не повторяй, напиши Егору.</li></ul>
 </div></section>
@@ -179,6 +180,20 @@ const dirty=()=>Object.keys(pend).length>0;
 const now=new Date(Date.now()-3*36e5),iso=now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate());
 let day=iso<DAYS[0].id?DAYS[0].id:iso>END?END:iso;
 const clock=()=>{const n=new Date();return two(n.getHours())+':'+two(n.getMinutes())};
+/* До 3 часов ночи считаем продолжением дня */
+const mins=t=>{const [h,m]=t.split(':').map(Number);return (h<3?h+24:h)*60+m},hm=n=>Math.floor(n/60)%24+':'+two(n%60);
+/* Время приёма с учётом сдвигов: между тремя антибиотиками 6:45, Пептонорм через 30 минут после антибиотика, еда через 5 минут после него.
+   Те же правила в боте, в dueTimes */
+const AFTER={pep:['ab',30],ora:['pep',5]},med=id=>MEDS.find(m=>m.id===id);
+const fact=(m,d,i)=>{const v=val(key(d,m,i));return v?mins(v):due(m,d,i)};
+const due=(m,d,i)=>{
+ const p=mins(at(m,d)[i]);
+ if(m.id==='ab'&&i&&at(m,d).length===3)return Math.max(p,fact(m,d,i-1)+405);
+ if(!AFTER[m.id])return p;
+ const [id,gap]=AFTER[m.id],b=med(id),j=at(b,d).findIndex(t=>mins(t)===p-gap);
+ return j<0?p:Math.max(p,fact(b,d,j)+gap);
+};
+const dueK=k=>{const {d,m}=ALL[k];return due(m,d.id,+k.split('_')[2])},moved=k=>dueK(k)!==mins(ALL[k].plan),dueT=k=>hm(dueK(k)).padStart(5,'0');
 const CHECK='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l4 4 8-10"/></svg>';
 const count=(m,d)=>at(m,d).filter((_,i)=>val(key(d,m,i))).length;
 
@@ -190,20 +205,19 @@ const drawCount=()=>{
  const must=MEDS.filter(m=>!m.opt),t=must.reduce((s,m)=>s+at(m,day).length,0),n=must.reduce((s,m)=>s+count(m,day),0);
  $('dayCount').textContent=n===t?'Всё обязательное дано':`Дано ${n} из ${t} обязательных`;
 };
-/* Подсказки по реальному времени. До 3 часов ночи считаем продолжением дня */
-const mins=t=>{const [h,m]=t.split(':').map(Number);return (h<3?h+24:h)*60+m},hm=n=>Math.floor(n/60)%24+':'+two(n%60);
 const drawHints=()=>{
+ document.querySelectorAll('.dose').forEach(b=>{const f=face(b.dataset.e);if(b.face!==f)b.innerHTML=b.face=f});
  const [ab,pep,ora]=MEDS,times=m=>at(m,day).map((_,i)=>val(key(day,m,i))).filter(Boolean).map(mins),a=times(ab),last=Math.max(...a),p=times(pep);
  $('h-ab').textContent=a.length&&a.length<at(ab,day).length&&day<D4?`Следующая четвертинка примерно с ${hm(last+405)} до ${hm(last+540)}.`:'';
  $('h-pep').textContent=a.length&&p.length<at(pep,day).length&&!p.some(x=>x>=last)?`Антибиотик дан в ${hm(last)}: Пептонорм можно с ${hm(last+30)}.`:'';
  if($('h-ora')){const o=times(ora),lp=Math.max(...p);$('h-ora').textContent=p.length&&o.length<at(ora,day).length&&!o.some(x=>x>=lp)?`Пептонорм дан в ${hm(lp)}: корм с Оралейдом можно с ${hm(lp+5)}.`:''}
 };
 let edit=null;
-const face=k=>{const v=val(k);return v?`<b>${CHECK}${v}</b><small>дано</small>`:`<b>${ALL[k].plan}</b><small>план</small>`};
-const slot=(m,k,i,s)=>{const v=val(k);return isT(m,day)?`<button type="button" class="dose" id="s-${m.id}-${i}" data-e="${k}" aria-pressed="${!!v}" aria-expanded="${edit===k&&!!v}" aria-label="${m.name}, приём ${i+1}, ${v?'дано в '+v+', изменить':'по плану в '+s+', отметить'}">${face(k)}</button>`:`<label><input type="checkbox" id="c-${m.id}-${i}" data-k="${k}" aria-label="${m.name}, ${s}, приём ${i+1}" ${v?'checked':''}><span>${CHECK}${s}</span></label>`};
+const face=k=>{const v=val(k);return v?`<b>${CHECK}${v}</b><small>дано</small>`:moved(k)?`<b>${hm(dueK(k))}</b><small>сдвинуто,<br>было ${ALL[k].plan}</small>`:`<b>${ALL[k].plan}</b><small>план</small>`};
+const slot=(m,k,i,s)=>{const v=val(k);return isT(m,day)?`<button type="button" class="dose" id="s-${m.id}-${i}" data-e="${k}" aria-pressed="${!!v}" aria-expanded="${edit===k&&!!v}" aria-label="${m.name}, приём ${i+1}, ${v?'дано в '+v+', изменить':(moved(k)?'сдвинуто на '+hm(dueK(k))+', было ':'по плану в ')+s+', отметить'}">${face(k)}</button>`:`<label><input type="checkbox" id="c-${m.id}-${i}" data-k="${k}" aria-label="${m.name}, ${s}, приём ${i+1}" ${v?'checked':''}><span>${CHECK}${s}</span></label>`};
 const panel=m=>{
  if(!edit||ALL[edit].m!==m||ALL[edit].d.id!==day||!val(edit))return '';
- const v=val(edit),p=planned(edit),n=clock(),o=[];
+ const v=val(edit),p=dueT(edit),n=clock(),o=[];
  if(day===iso)o.push(['Сейчас',n]);
  if((day!==iso||mins(p)<mins(n))&&p!==n)o.push(['По плану',p]);
  const own=!o.some(x=>x[1]===v);
@@ -257,7 +271,7 @@ $('meds').addEventListener('change',e=>{
    Поле одно, потому что iPhone не даёт странице самой перейти в соседнее */
 const setTime=(t,x)=>{
  if(x===val(t))return;
- put(t,x);document.querySelector(`[data-e="${t}"]`).innerHTML=face(t);
+ put(t,x);
  document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===x));
  document.querySelector('.when label').className=document.querySelector('[data-w][aria-pressed=true]')?'':'me';drawHints();drawBar();
 };
@@ -285,7 +299,7 @@ $('meds').addEventListener('focusout',e=>{const el=e.target;if(el.dataset.t&&el.
 $('meds').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.t)e.target.blur()});
 $('meds').addEventListener('click',e=>{
  const b=e.target.closest('[data-e],[data-w],[data-off]');if(!b)return;leave();const {e:k,w}=b.dataset;
- if(k){if(val(k))edit=edit===k?null:k;else{put(k,(k in pend&&pend[k].base)||(day===iso?clock():planned(k)));edit=k}}
+ if(k){if(val(k))edit=edit===k?null:k;else{put(k,(k in pend&&pend[k].base)||(day===iso?clock():dueT(k)));edit=k}}
  else if(w)put(edit,w);
  else{put(edit,null);edit=null}
  drawGrid();drawDay();drawBar();
